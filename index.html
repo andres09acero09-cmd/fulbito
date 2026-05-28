@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚽ Partidos en Vivo - oFutbol</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f4f4;
+            color: #333;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+        h1 {
+            margin-top: 0;
+            color: #1e3c72;
+            text-align: center;
+            font-size: 2rem;
+        }
+        .account-info {
+            background: #e8f0fe;
+            padding: 12px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 500;
+        }
+        button {
+            display: block;
+            width: 220px;
+            margin: 20px auto;
+            padding: 14px;
+            background-color: #1e3c72;
+            color: white;
+            border: none;
+            border-radius: 30px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: bold;
+        }
+        button:hover {
+            background-color: #2a5298;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+        }
+        button:disabled {
+            background-color: #b0b0b0;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        .loading { text-align: center; display: none; font-style: italic; color: #666; }
+        .error { color: #c0392b; background-color: #fce4e4; padding: 12px 20px; border-radius: 8px; margin: 15px 0; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; display: none; }
+        th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background-color: #1e3c72; color: white; font-weight: 600; }
+        tr:hover { background-color: #f8f9fa; }
+        .watch-btn {
+            background-color: #27ae60; color: white; border: none;
+            padding: 8px 16px; border-radius: 20px; cursor: pointer; font-size: 13px;
+        }
+        .watch-btn:hover { background-color: #219a52; }
+        .match-name { font-weight: 600; color: #2c3e50; }
+        .match-type { font-size: 0.9em; color: #7f8c8d; }
+        .json-view {
+            margin-top: 30px; background: #2d2d2d; color: #f8f8f2;
+            padding: 15px; border-radius: 8px; overflow-x: auto; display: none;
+            white-space: pre-wrap; font-family: 'Courier New', monospace; font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⚽ Partidos en Vivo - oFutbol</h1>
+        <div id="accountInfo" class="account-info" style="display: none;"></div>
+        <button id="loadBtn" onclick="loadSchedule()">Cargar Partidos</button>
+        <div id="loading" class="loading">Obteniendo datos de la API...</div>
+        <div id="error" class="error" style="display: none;"></div>
+        <table id="scheduleTable">
+            <thead>
+                <tr><th>Partido</th><th>Competición</th><th>Acción</th></tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+        <div id="jsonView" class="json-view"></div>
+    </div>
+
+    <script>
+        // URL directa de la API (sin proxy)
+        const API_URL = "https://ofutbol.jdoxx.com/api/shedule/zH9b03feNyFT5e1tfPTc0Q57M3AYaP";
+
+        async function loadSchedule() {
+            const btn = document.getElementById('loadBtn');
+            const loading = document.getElementById('loading');
+            const errorDiv = document.getElementById('error');
+            const table = document.getElementById('scheduleTable');
+            const jsonView = document.getElementById('jsonView');
+            const accountInfo = document.getElementById('accountInfo');
+            
+            errorDiv.style.display = 'none';
+            table.style.display = 'none';
+            jsonView.style.display = 'none';
+            accountInfo.style.display = 'none';
+            btn.disabled = true;
+            loading.style.display = 'block';
+            
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
+                const data = await response.json();
+                jsonView.textContent = JSON.stringify(data, null, 2);
+                jsonView.style.display = 'block';
+                
+                if (data.account) {
+                    accountInfo.innerHTML = `<span>👤 ${data.account}</span><span>🔢 Límite: ${data['token-limit']} | Consumidos: ${data['token-consumed']}</span>`;
+                    accountInfo.style.display = 'flex';
+                }
+                
+                if (data.shedule && Array.isArray(data.shedule)) {
+                    populateTable(data.shedule);
+                } else {
+                    throw new Error('Formato de respuesta inesperado. Revisa el JSON.');
+                }
+            } catch (error) {
+                errorDiv.textContent = `Error: ${error.message}`;
+                errorDiv.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+                loading.style.display = 'none';
+            }
+        }
+        
+        function populateTable(matches) {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+            matches.forEach(match => {
+                const row = tbody.insertRow();
+                const nameCell = row.insertCell(0);
+                nameCell.innerHTML = `<div class="match-name">${match.name || 'Sin nombre'}</div><div class="match-type">${match.type || ''}</div>`;
+                row.insertCell(1).textContent = match.type || 'Amistoso';
+                const actionCell = row.insertCell(2);
+                if (match.play && match.play['player-1']) {
+                    const watchBtn = document.createElement('button');
+                    watchBtn.className = 'watch-btn';
+                    watchBtn.textContent = '▶ Ver';
+                    watchBtn.onclick = () => window.open(match.play['player-1'], '_blank');
+                    actionCell.appendChild(watchBtn);
+                } else {
+                    actionCell.textContent = '—';
+                }
+            });
+            document.getElementById('scheduleTable').style.display = 'table';
+        }
+    </script>
+</body>
+</html>
